@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="aurora">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Shang — 中科大在读 · 业余开发者 · 黑苹果折腾与开源项目" />
+  <title>Shang · Liquid Glass</title>
+  <link rel="icon" type="image/jpeg" href="assets/avatar.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pure GPU-Composited Liquid Aurora Background (Safari-safe, zero WebGL black screen) -->
+  <div class="aurora-stage" aria-hidden="true">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+    <div class="aurora-orb orb-4"></div>
+    <div class="aurora-cursor-glow" id="aurora-cursor-glow"></div>
+  </div>
+  <div class="ambient-grid" aria-hidden="true"></div>
+
+  <!-- Lightweight Interactive FX Canvas (Particles, Comet Trail & Click Shockwaves) -->
+  <canvas id="bg-particles" aria-hidden="true"></canvas>
+
+  <!-- Custom Liquid Glass Cursor (GPU translate3d, no backdrop-filter thrash) -->
+  <div id="cursor-lens" aria-hidden="true"></div>
+  <div id="cursor-dot" aria-hidden="true"></div>
+
+  <!-- Scroll Progress Prismatic Beam -->
+  <div id="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Top Floating Liquid Glass Island Navigation -->
+  <header class="nav-shell">
+    <nav class="nav-island liquid-glass" aria-label="主导航">
+      <a href="#hero" class="nav-brand magnetic-target">
+        <img src="assets/avatar.jpg" alt="Shang" class="nav-avatar" />
+        <span class="nav-brand-name">Shang</span>
+        <span class="live-dot" title="Online"></span>
+      </a>
+
+      <div class="nav-links" id="nav-links">
+        <span class="nav-pill-indicator" id="nav-pill-indicator" aria-hidden="true"></span>
+        <a href="#hero" class="nav-link active" data-section="hero">主页</a>
+        <a href="#projects" class="nav-link" data-section="projects">项目</a>
+        <a href="#about" class="nav-link" data-section="about">关于</a>
+        <a href="#contact" class="nav-link" data-section="contact">联系</a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="theme-cycle-btn" class="icon-pill magnetic-target" type="button" title="切换极光配色" aria-label="切换配色主题">
+          <span class="theme-orb" aria-hidden="true"></span>
+          <span id="theme-label">极光</span>
+        </button>
+        <button id="fx-burst-btn" class="icon-pill magnetic-target" type="button" title="释放光学脉冲" aria-label="释放光学脉冲">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-main">
+    <!-- ==================== HERO SECTION ==================== -->
+    <section id="hero" class="hero-section">
+      <div class="hero-layout">
+        <!-- Left: Concise Identity & Actions -->
+        <div class="hero-copy hero-enter">
+          <div class="status-pill liquid-glass glass-specular">
+            <span class="status-pulse"></span>
+            <span>中国科学技术大学 (USTC)</span>
+            <span class="pill-sep">/</span>
+            <span class="pill-highlight">业余开发者</span>
+          </div>
+
+          <h1 class="hero-title" id="hero-name">
+            <span class="chrome-text">SHANG</span>
+          </h1>
+
+          <div class="hero-role-row">
+            <span class="role-prompt">&gt;_</span>
+            <span id="hero-scramble" class="hero-scramble">业余开发者 · 黑苹果折腾中</span>
+            <span class="role-caret" aria-hidden="true"></span>
+          </div>
+
+          <p class="hero-desc">
+            中科大在读，业余开发者。平时主要折腾 <span class="text-prism">黑苹果（Hackintosh）</span>
+            和各种系统底层小工具，目前也在慢慢学习 <span class="text-prism-alt">具身智能</span> 相关内容。
+          </p>
+
+          <div class="hero-cta">
+            <a href="#projects" class="btn-liquid btn-primary magnetic-target">
+              <span class="btn-glare" aria-hidden="true"></span>
+              <span>查看 GitHub 项目</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7"/>
+              </svg>
+            </a>
+            <a href="https://github.com/Game-5040" target="_blank" rel="noopener noreferrer" class="btn-liquid btn-glass magnetic-target">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.1c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+              <span>@Game-5040</span>
+            </a>
+            <a href="https://space.bilibili.com/480819235" target="_blank" rel="noopener noreferrer" class="btn-liquid btn-glass magnetic-target">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+                <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906l-1.174 1.12zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773H5.333zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373z"/>
+              </svg>
+              <span>Bilibili</span>
+            </a>
+          </div>
+
+          <!-- Compact Live Telemetry -->
+          <div class="hero-metrics">
+            <div class="metric-chip liquid-glass">
+              <span class="metric-val" id="stat-repos">10</span>
+              <span class="metric-label">公开仓库</span>
+            </div>
+            <div class="metric-chip liquid-glass">
+              <span class="metric-val" id="stat-stars">4</span>
+              <span class="metric-label">Stars</span>
+            </div>
+            <div class="metric-chip liquid-glass">
+              <span class="metric-val" id="stat-langs">Shell / C++ / Swift</span>
+              <span class="metric-label">常用语言</span>
+            </div>
+            <div class="metric-chip liquid-glass">
+              <span class="metric-val" id="stat-updated">刚刚</span>
+              <span class="metric-label">最近更新</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: 3D Levitating Liquid Glass Avatar -->
+        <div class="hero-visual hero-enter hero-enter-delay">
+          <div class="avatar-stage tilt-card" data-tilt-max="10">
+            <!-- Pure CSS glowing orbs (no heavy SVG filter) -->
+            <div class="avatar-aura" aria-hidden="true">
+              <span class="aura-blob aura-1"></span>
+              <span class="aura-blob aura-2"></span>
+            </div>
+
+            <!-- Concentric orbital rings -->
+            <div class="orbit-ring orbit-outer" aria-hidden="true">
+              <span class="orbit-node"></span>
+            </div>
+            <div class="orbit-ring orbit-inner" aria-hidden="true">
+              <span class="orbit-node orbit-node-alt"></span>
+            </div>
+
+            <!-- Liquid glass capsule -->
+            <div class="avatar-glass-frame liquid-glass">
+              <div class="avatar-prism-ring" aria-hidden="true"></div>
+              <div class="avatar-img-wrap">
+                <img src="assets/avatar.jpg" alt="Shang 的头像" class="avatar-img" />
+                <div class="avatar-glass-sheen" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="avatar-badge-bottom liquid-glass">
+              <span class="badge-spark" aria-hidden="true">✦</span>
+              <span>SHANG · USTC</span>
+            </div>
+
+            <!-- Floating orbital chips -->
+            <div class="float-chip chip-1 liquid-glass" style="--float-delay: 0s">
+              <span class="chip-dot dot-cyan"></span>
+              <span>Hackintosh</span>
+            </div>
+            <div class="float-chip chip-2 liquid-glass" style="--float-delay: 1.3s">
+              <span class="chip-dot dot-violet"></span>
+              <span>学习具身智能中</span>
+            </div>
+            <div class="float-chip chip-3 liquid-glass" style="--float-delay: 2.4s">
+              <span class="chip-dot dot-amber"></span>
+              <span>USTC</span>
+            </div>
+            <div class="float-chip chip-4 liquid-glass" style="--float-delay: 0.7s">
+              <span class="chip-dot dot-emerald"></span>
+              <span>GitHub Live</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <a href="#projects" class="scroll-cue" aria-label="向下滚动">
+        <span class="scroll-mouse"><span class="scroll-wheel"></span></span>
+        <span>SCROLL</span>
+      </a>
+    </section>
+
+    <!-- ==================== LIVE GITHUB PROJECTS SECTION ==================== -->
+    <section id="projects" class="section-wrap">
+      <div class="section-head reveal-up">
+        <span class="section-eyebrow">01 / LIVE GITHUB SYNC</span>
+        <h2 class="section-title">开源项目 <span class="title-accent">· 实时同步</span></h2>
+        <p class="section-sub">自动同步 <code>@Game-5040</code> 的 GitHub 公开仓库，点卡片可看简介和 Clone 命令。</p>
+      </div>
+
+      <!-- Live Sync Toolbar -->
+      <div class="sync-toolbar liquid-glass glass-specular reveal-up">
+        <div class="sync-status">
+          <span class="sync-dot syncing" id="sync-dot"></span>
+          <div class="sync-meta">
+            <span id="sync-status-text">正在连接 GitHub API...</span>
+            <span class="sync-time" id="sync-time">api.github.com/users/Game-5040/repos</span>
+          </div>
+        </div>
+
+        <div class="sync-controls">
+          <div class="search-box liquid-glass-subtle">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input id="repo-search" type="search" placeholder="搜索项目名或关键词..." autocomplete="off" />
+          </div>
+
+          <select id="repo-sort" class="glass-select" aria-label="排序方式">
+            <option value="updated">最近更新</option>
+            <option value="stars">按 Star</option>
+            <option value="name">按名称</option>
+          </select>
+
+          <button id="sync-refresh-btn" class="btn-sync magnetic-target" type="button" title="立即从 GitHub 重新拉取">
+            <svg class="sync-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>
+            </svg>
+            <span>刷新</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Animated Sliding Liquid Segmented Filter -->
+      <div class="filter-bar reveal-up">
+        <div class="segmented-control liquid-glass" id="filter-tabs" role="tablist" aria-label="按语言或类型筛选">
+          <span class="seg-indicator" id="seg-indicator" aria-hidden="true"></span>
+          <button class="seg-btn active" data-filter="all" role="tab" aria-selected="true" type="button">全部</button>
+          <button class="seg-btn" data-filter="original" role="tab" aria-selected="false" type="button">原创</button>
+          <button class="seg-btn" data-filter="C++" role="tab" aria-selected="false" type="button">C++</button>
+          <button class="seg-btn" data-filter="C" role="tab" aria-selected="false" type="button">C</button>
+          <button class="seg-btn" data-filter="Swift" role="tab" aria-selected="false" type="button">Swift</button>
+          <button class="seg-btn" data-filter="Shell" role="tab" aria-selected="false" type="button">Shell</button>
+        </div>
+        <span class="repo-count-badge" id="repo-count-badge">共 10 个项目</span>
+      </div>
+
+      <!-- Repositories Grid -->
+      <div class="repos-grid" id="repos-grid" aria-live="polite"></div>
+    </section>
+
+    <!-- ==================== CONCISE ABOUT SECTION ==================== -->
+    <section id="about" class="section-wrap">
+      <div class="section-head reveal-up">
+        <span class="section-eyebrow">02 / ABOUT</span>
+        <h2 class="section-title">简单介绍 <span class="title-accent">· 在折腾 &amp; 在学</span></h2>
+      </div>
+
+      <div class="about-grid">
+        <article class="about-card liquid-glass glass-specular tilt-card reveal-up" data-tilt-max="5">
+          <div class="card-head">
+            <span class="card-tag">HOBBY</span>
+            <span class="card-pill">主线折腾</span>
+          </div>
+          <h3>黑苹果与系统小工具</h3>
+          <p>
+            平时喜欢折腾黑苹果，给自己的笔记本写驱动、修睡眠、调音频和显示，顺手把折腾出来的 kext 和小工具开源到 GitHub。
+          </p>
+          <div class="tag-row">
+            <span class="mini-tag">macOS</span>
+            <span class="mini-tag">OpenCore</span>
+            <span class="mini-tag">C / C++</span>
+            <span class="mini-tag">Swift</span>
+            <span class="mini-tag">Shell</span>
+          </div>
+        </article>
+
+        <article class="about-card liquid-glass glass-specular tilt-card reveal-up" data-tilt-max="5">
+          <div class="card-head">
+            <span class="card-tag">LEARNING</span>
+            <span class="card-pill">USTC · 在读</span>
+          </div>
+          <h3>正在学习具身智能</h3>
+          <p>
+            目前在中科大就读，对具身智能很感兴趣，正在从零起步系统学习相关知识，希望能做出好玩又有意思的东西。
+          </p>
+          <div class="tag-row">
+            <span class="mini-tag mini-tag-alt">Embodied AI</span>
+            <span class="mini-tag mini-tag-alt">Python</span>
+            <span class="mini-tag mini-tag-alt">学习中</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ==================== CONTACT SECTION ==================== -->
+    <section id="contact" class="section-wrap">
+      <div class="contact-hub liquid-glass glass-specular reveal-up">
+        <div class="contact-head">
+          <span class="section-eyebrow">03 / CONTACT</span>
+          <h2 class="section-title">联系方式 <span class="title-accent">· 欢迎来聊</span></h2>
+          <p class="section-sub">交流黑苹果、开源项目或者学习心得，随时发邮件或去 B 站 / GitHub 找我。</p>
+        </div>
+
+        <div class="contact-grid">
+          <div class="contact-card liquid-glass-subtle tilt-card" data-tilt-max="5">
+            <div class="contact-icon icon-cyan">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+              </svg>
+            </div>
+            <div class="contact-info">
+              <span class="contact-label">163 邮箱</span>
+              <span class="contact-val">zty2957622044@163.com</span>
+            </div>
+            <div class="contact-actions">
+              <button class="chip-action copy-btn" type="button" data-copy="zty2957622044@163.com">复制</button>
+              <a class="chip-action" href="mailto:zty2957622044@163.com">发信</a>
+            </div>
+          </div>
+
+          <div class="contact-card liquid-glass-subtle tilt-card" data-tilt-max="5">
+            <div class="contact-icon icon-pink">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+              </svg>
+            </div>
+            <div class="contact-info">
+              <span class="contact-label">Gmail 邮箱</span>
+              <span class="contact-val">shanggame5040@gmail.com</span>
+            </div>
+            <div class="contact-actions">
+              <button class="chip-action copy-btn" type="button" data-copy="shanggame5040@gmail.com">复制</button>
+              <a class="chip-action" href="mailto:shanggame5040@gmail.com">发信</a>
+            </div>
+          </div>
+
+          <a class="contact-card contact-link-card liquid-glass-subtle tilt-card" data-tilt-max="5" href="https://github.com/Game-5040" target="_blank" rel="noopener noreferrer">
+            <div class="contact-icon icon-violet">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.1c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+            </div>
+            <div class="contact-info">
+              <span class="contact-label">GitHub</span>
+              <span class="contact-val">github.com/Game-5040</span>
+            </div>
+            <span class="ext-arrow" aria-hidden="true">↗</span>
+          </a>
+
+          <a class="contact-card contact-link-card liquid-glass-subtle tilt-card" data-tilt-max="5" href="https://space.bilibili.com/480819235" target="_blank" rel="noopener noreferrer">
+            <div class="contact-icon icon-amber">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906l-1.174 1.12zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773H5.333zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373z"/>
+              </svg>
+            </div>
+            <div class="contact-info">
+              <span class="contact-label">Bilibili</span>
+              <span class="contact-val">UID 480819235</span>
+            </div>
+            <span class="ext-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <p>© <span id="year-now">2026</span> Shang · Dark Liquid Glass · 点击任意处触发光学涟漪</p>
+  </footer>
+
+  <!-- Bottom Floating macOS-Style Liquid Glass Dock -->
+  <aside class="glass-dock liquid-glass" id="glass-dock" aria-label="快捷 Dock">
+    <a href="#hero" class="dock-item" data-label="返回顶部" aria-label="返回顶部">
+      <img src="assets/avatar.jpg" alt="" class="dock-avatar" />
+    </a>
+    <a href="#projects" class="dock-item" data-label="项目列表" aria-label="项目列表">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>
+      </svg>
+    </a>
+    <a href="https://github.com/Game-5040" target="_blank" rel="noopener noreferrer" class="dock-item" data-label="GitHub" aria-label="GitHub">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.1c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+      </svg>
+    </a>
+    <a href="https://space.bilibili.com/480819235" target="_blank" rel="noopener noreferrer" class="dock-item" data-label="Bilibili" aria-label="Bilibili">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+        <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906l-1.174 1.12zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773H5.333zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373z"/>
+      </svg>
+    </a>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-item copy-btn" type="button" data-copy="shanggame5040@gmail.com" data-label="复制 Gmail" aria-label="复制 Gmail">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+      </svg>
+    </button>
+    <button class="dock-item" id="dock-theme-btn" type="button" data-label="切换配色" aria-label="切换配色">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+    </button>
+  </aside>
+
+  <!-- Repo Detail Liquid Glass Modal -->
+  <div class="modal-backdrop" id="repo-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card liquid-glass glass-specular">
+      <button class="modal-close" id="modal-close" type="button" aria-label="关闭弹窗">✕</button>
+      <div class="modal-eyebrow" id="modal-eyebrow">REPOSITORY</div>
+      <h3 class="modal-title" id="modal-title"></h3>
+      <p class="modal-desc" id="modal-desc"></p>
+      <div class="modal-topics" id="modal-topics"></div>
+      <div class="modal-stats" id="modal-stats"></div>
+      <div class="modal-clone">
+        <code id="modal-clone-cmd"></code>
+        <button id="modal-copy-clone" class="chip-action" type="button">复制 Clone</button>
+      </div>
+      <div class="modal-footer">
+        <a id="modal-gh-link" class="btn-liquid btn-primary" href="#" target="_blank" rel="noopener noreferrer">
+          <span>在 GitHub 打开</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <a id="modal-releases-link" class="btn-liquid btn-glass" href="#" target="_blank" rel="noopener noreferrer">
+          <span>Releases</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Liquid Glass Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
