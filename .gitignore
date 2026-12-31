@@ -1,2 +1,6 @@
 .DS_Store
 *.log
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/config.local.json

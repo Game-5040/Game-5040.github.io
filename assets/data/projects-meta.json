@@ -1,0 +1,88 @@
+{
+  "defaultCategory": "hackintosh",
+  "categories": [
+    {
+      "id": "hackintosh",
+      "zh": "黑苹果",
+      "en": "Hackintosh"
+    },
+    {
+      "id": "robotic-arm",
+      "zh": "机械臂",
+      "en": "Robotic Arm"
+    },
+    {
+      "id": "other",
+      "zh": "其他",
+      "en": "Other"
+    }
+  ],
+  "repos": {
+    "hackintosh-hp-8f06-macos26": {
+      "category": "hackintosh",
+      "themeId": "hornet",
+      "zh": "HP OMEN 16 (Ryzen 9 9955HX + RTX 5070) 黑苹果 macOS 26 完整配置与记录。",
+      "en": "Full macOS 26 Tahoe Hackintosh archive for HP OMEN 16 (Ryzen 9 9955HX + RTX 5070)."
+    },
+    "nvmtl-perfpack-macos": {
+      "category": "hackintosh",
+      "themeId": "forge",
+      "zh": "macOS 26 下 NullMoth NVMTL 驱动性能优化包，帧率提升且无残影。",
+      "en": "Zero-ghosting NullMoth v3.4.1 NVMTLDriver performance pack boosting macOS 26 frame pacing."
+    },
+    "s0ix-sleep-macos": {
+      "category": "hackintosh",
+      "themeId": "bellbeast",
+      "zh": "AMD Ryzen + NVIDIA Blackwell 黑苹果 S0ix 深度休眠驱动与工具栈。",
+      "en": "S0ix / Deep Idle sleep stack for Modern-Standby-only AMD Ryzen + NVIDIA Blackwell Hackintosh."
+    },
+    "acp6x-pdm-macos": {
+      "category": "hackintosh",
+      "themeId": "sherma",
+      "zh": "AMD ACP6x/6.3 笔记本内置 PDM 麦克风 macOS 驱动（kext + HAL 插件）。",
+      "en": "AMD ACP6x/6.3 internal PDM digital microphone kext and CoreAudio HAL plugin for macOS."
+    },
+    "voodooi2chid-amd-gpiopoll": {
+      "category": "hackintosh",
+      "themeId": "shakra",
+      "zh": "VoodooI2CHID 的 AMD GPIO 轮询补丁，实现 146Hz 流畅触控板。",
+      "en": "AMD FCH GPIO pin-level gated polling patch for VoodooI2CHID achieving 146 Hz with zero drops."
+    },
+    "sidecar-fit-macos": {
+      "category": "hackintosh",
+      "themeId": "pavo",
+      "zh": "修复黑苹果随航（Sidecar）黑边与缩放模糊的轻量后台守护工具。",
+      "en": "Faceless AppKit daemon fixing Sidecar letterboxing and 1x1-bounds blur on macOS 26 Hackintosh."
+    },
+    "continuity-camera-caps": {
+      "category": "hackintosh",
+      "themeId": "fleamaster",
+      "zh": "在黑苹果上启用连续互通相机（Continuity Camera）的用户态能力补丁。",
+      "en": "Userspace capability shim enabling Continuity Camera on macOS 26 Hackintosh without T2/Apple silicon."
+    },
+    "gputemp-macos": {
+      "category": "hackintosh",
+      "themeId": "lace",
+      "zh": "读取 NVIDIA RTX 50 系列笔记本 GPU 温度并接入 SMC 的 macOS 驱动。",
+      "en": "Reads NVIDIA Blackwell RTX 50 laptop GPU temperature via MMIO and exposes VirtualSMC keys."
+    },
+    "s5usbkill-macos": {
+      "category": "hackintosh",
+      "themeId": "caretaker",
+      "zh": "修复黑苹果插着 USB 设备关机后自动重启问题的 kext 补丁。",
+      "en": "Kext preventing Hackintosh laptops from rebooting after shutdown when USB devices are attached."
+    },
+    "nvidia-macos-driver": {
+      "category": "hackintosh",
+      "themeId": "grindle",
+      "zh": "NVIDIA GeForce 显卡在 macOS 上的 Metal 驱动仓库（Fork）。",
+      "en": "Fork of the Metal driver project for NVIDIA GeForce GPUs on macOS."
+    },
+    "Game-5040.github.io": {
+      "category": "other",
+      "themeId": "garmond",
+      "zh": "我的个人主页仓库：空洞骑士（丝之歌）主题 + GitHub 实时图鉴与胶片画廊。",
+      "en": "My personal homepage: Hollow Knight: Silksong themed site with live GitHub journal and film gallery."
+    }
+  }
+}
