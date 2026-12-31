@@ -19,7 +19,7 @@
   /* ==================== I18N DICTIONARIES (ZH / EN / SECRET BUG-TONGUE) ==================== */
   const I18N = {
     zh: {
-      pageTitle: "SHANG · 空洞骑士：丝之歌",
+      pageTitle: "Shang's Corner",
       "nav.home": "主页",
       "nav.projects": "项目图鉴",
       "nav.gallery": "画廊",
@@ -64,7 +64,7 @@
       "footer.credit": "视觉素材致敬 Hollow Knight: Silksong © Team Cherry",
     },
     en: {
-      pageTitle: "SHANG · Hollow Knight: Silksong",
+      pageTitle: "Shang's Corner",
       "nav.home": "Home",
       "nav.projects": "Journal",
       "nav.gallery": "Gallery",
@@ -433,7 +433,7 @@
 
       if (searchInput) searchInput.placeholder = t("projects.searchPlaceholder");
       if (sceneLabel) sceneLabel.textContent = pickBi(SCENES[currentSceneIdx].label);
-      if (heroTitle) heroTitle.textContent = currentLang === "bug" ? "SHAW!" : "SHANG";
+      if (heroTitle) heroTitle.textContent = currentLang === "bug" ? "SHAW!" : "Shang's Corner";
 
       if (langLabel) {
         langLabel.textContent = currentLang === "zh" ? "EN" : currentLang === "en" ? "中文" : "SHAW";
