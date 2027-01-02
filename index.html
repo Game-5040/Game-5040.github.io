@@ -115,10 +115,32 @@
           </div>
         </div>
 
-        <!-- Stage Floor: Static Hornet standing quietly in the bottom-left corner -->
+        <!-- Stage Floor: Native Unity tk2d Sprite-Animation Stage (Hornet + Hunter's March Bench Trap + Ring Toggle) -->
         <div class="sanctuary-stage-props">
-          <div class="hornet-corner">
-            <img src="assets/silksong/hornet-idle.png" alt="Hornet" class="sprite-hornet" />
+          <div class="stage-controls">
+            <button type="button" class="ring-equip-btn" id="ring-equip-btn" aria-pressed="false" title="Shakra's Throwing Ring">
+              <img src="assets/silksong/engine/shakra-ring-icon.png" alt="Throwing Ring" class="ring-equip-icon" />
+              <span class="ring-equip-label" data-i18n="home.ringLabel">圆环</span>
+            </button>
+
+            <button type="button" class="wall-clue-btn" id="wall-clue-btn" title="Hint">
+              <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="9" cy="9" r="7"/><path d="M9 12.2v.4M7.2 7.2a1.8 1.8 0 1 1 2.7 1.5c-.6.4-.9.7-.9 1.4"/>
+              </svg>
+              <span data-i18n="home.wallHintBtn">提示</span>
+            </button>
+
+            <button type="button" class="wall-clue-btn" id="bench-switch-btn" hidden title="Switch Bench">
+              <svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2.5 11.5h13M4.5 11.5v3.2M13.5 11.5v3.2M4.5 11.5V7.5a4.5 4.5 0 0 1 9 0v4"/>
+              </svg>
+              <span id="bench-switch-label" data-i18n="home.benchSwitchBtn">换椅</span>
+            </button>
+          </div>
+
+          <div class="tk2d-stage-wrap" id="tk2d-stage-wrap">
+            <div class="speech-bubble stage-cry-bubble" id="stage-cry-bubble" hidden>GARAMA!</div>
+            <canvas id="silksong-stage-canvas" width="640" height="260" aria-label="Hornet and Hunter's March Bench Stage"></canvas>
           </div>
         </div>
       </div>

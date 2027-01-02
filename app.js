@@ -31,7 +31,9 @@
       "home.reposUnit": "仓库",
       "home.galleryLabel": "忆廊",
       "home.framesUnit": "帧",
+      "home.ringLabel": "圆环",
       "home.wallHintBtn": "提示",
+      "home.benchSwitchBtn": "换椅",
       "projects.title": "开源项目图鉴",
       "projects.lead": "实时同步 GitHub @Game-5040 公开仓库，按项目方向归档整理。",
       "projects.searchPlaceholder": "检索项目...",
@@ -76,7 +78,9 @@
       "home.reposUnit": "repos",
       "home.galleryLabel": "Gallery",
       "home.framesUnit": "frames",
+      "home.ringLabel": "Ring",
       "home.wallHintBtn": "Hint",
+      "home.benchSwitchBtn": "Bench",
       "projects.title": "Hunter's Project Journal",
       "projects.lead": "Live-synced public repositories from @Game-5040, organized by project domain.",
       "projects.searchPlaceholder": "Search repos...",
@@ -121,7 +125,9 @@
       "home.reposUnit": "SHAW",
       "home.galleryLabel": "SILK",
       "home.framesUnit": "THREADS",
+      "home.ringLabel": "POSHANKA",
       "home.wallHintBtn": "SHAW?",
+      "home.benchSwitchBtn": "BENCH!",
       "projects.title": "POSHANKA JOURNAL",
       "projects.lead": "SHAW! @Game-5040 · GARAMA · HEGALE!",
       "projects.searchPlaceholder": "SHAW...",
@@ -618,8 +624,1170 @@
     switchTab(views[initialHash] ? initialHash : "home", true);
   }
 
-  /* ==================== 4. NPC INTERACTIONS (SHERMA / BELL BEAST / SHAKRA) ==================== */
+  /* ==================== 4. NATIVE UNITY TK2D SPRITE-ANIMATION STAGE + NPC INTERACTIONS ==================== */
+  function initTk2dStage() {
+    const canvas = document.getElementById("silksong-stage-canvas");
+    const ringBtn = document.getElementById("ring-equip-btn");
+    const hintBtn = document.getElementById("wall-clue-btn");
+    const benchSwitchBtn = document.getElementById("bench-switch-btn");
+    const benchSwitchLabel = document.getElementById("bench-switch-label");
+    const cryBubble = document.getElementById("stage-cry-bubble");
+    if (!canvas) return null;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return null;
+
+    // Logical coordinate space (640 x 260) — compact, unclipped 180° circular claw sweep (+180° -> +270° -> +360°)
+    const STAGE_W = 640;
+    const STAGE_H = 260;
+    const GROUND_Y = 244;
+    const HORNET_SCALE = 0.72;
+    const HORNET_FOOT_LIFT = 44; // exact scaled foot offset (61.1 * 0.72 = 44px) so Hornet stands ON the floor & sits ON the bench rail
+
+    // Exact layout coordinates in logical stage space (1:1 Unity native ratio: bench 0.66 vs Hornet 0.72 -> 1.055 width/height match!)
+    const WALL_X = 34;
+    const LEVER_X = 34;
+    const HORNET_HOME_X = 246;
+    const BENCH_X = 396;
+    const BENCH_SCALE = 0.66; // exact 1:1 Unity pixel parity with HORNET_SCALE=0.72 (0.62*0.72 / 0.68 = 0.656!)
+    const BENCH_SIT_Y = GROUND_Y - 5; // cloak rests dead-on bench seat rail (GROUND_Y - 23), feet hover 1.5px above floor!
+    const SICKLE_PIVOT_X = BENCH_X - 4;
+    const SICKLE_PIVOT_Y = GROUND_Y - 144; // 100px -> exact 180° sweep slices dead-center through seated Hornet on 0.66 bench!
+    const SICKLE_SCALE = 0.54; // compact claw (radius ~131px), proportionate to 0.66 bench!
+
+    let hornetMeta = null;
+    let benchMeta = null;
+    let hornetImg = null;
+    let benchImg = null;
+    let ready = false;
+
+    let ringEquipped = false;
+    let wallHits = 0; // 0 = intact, 1 = cracked, 2 = broken -> lever revealed
+    let wallBroken = false;
+    let wallShakeT = 0;
+    let wallHintUntil = 0;
+
+    let leverPulled = false;
+    let leverAnimT = 0;
+    let leverAnimPlaying = false;
+    let leverFadeT = 0; // fades out smoothly & disappears completely after pulling!
+    let leverGone = false;
+
+    // Hornet state machine driven strictly by official Unity tk2dSpriteAnimation clips & FPS!
+    // States: 'idle' | 'taunt' | 'tauntEnd' | 'runToBench' | 'sit' | 'sitIdle' | 'getOff' | 'runFromBench' | 'turnBack' | 'knockback' | 'land'
+    let hState = "idle";
+    let hClip = "idle";
+    let hClipT = 0;
+    let hX = HORNET_HOME_X;
+    let hY = GROUND_Y;
+    let hFacing = 1; // +1 = facing RIGHT (flipX = true because raw Knight tk2d sprites face LEFT)
+    let hInvulnUntil = 0;
+    let pendingTauntAfterGetOff = false;
+
+    // Overlay FX clip (garamaThread or poshankaFlash) played at exact Unity frame sync!
+    let fxClip = null;
+    let fxClipT = 0;
+    let fxDelay = 0;
+
+    // Bench trap choreography state (matching ant_17.bundle FSM 'Control' + real video!)
+    // Phases: 'none' | 'delay' | 'antic' | 'swipe' | 'slam' | 'reset'
+    let trapPhase = "none";
+    let trapT = 0;
+    let trapHitDone = false;
+    let benchSpringT = 0;
+    let benchSinkY = 0; // exact ant_17.bundle Trap Bench [Click]: bench & Hornet sink down ~5.5px in 0.075s before claw springs!
+    let benchClickFxT = -1; // symmetrical official clamber_lines flash on both sides of bench on click-sink (00:01.500 in video!)
+    let benchClickTriggered = false;
+    let benchStyleIdx = 0; // 0 = ant_bench_basic; unlocked after disarming trap to cycle 6 official Silksong benches!
+    let hitStopT = 0; // authentic ~0.16s Silksong freeze-frame on damage impact (matching 00:02.500-00:02.660 in video!)
+    let hitShardReleased = false;
+
+    function getCurrentBenchStyle() {
+      const styles = benchMeta?.benchStyles;
+      if (styles && styles.length) return styles[benchStyleIdx % styles.length];
+      return { id: "ant_bench_basic", zh: "猎手小径", en: "Hunter's March", sitOffset: 0 };
+    }
+
+    function getBenchSitY() {
+      return BENCH_SIT_Y + (getCurrentBenchStyle().sitOffset || 0);
+    }
+
+    function updateBenchSwitchLabel() {
+      if (!benchSwitchLabel) return;
+      const st = getCurrentBenchStyle();
+      const base = t("home.benchSwitchBtn");
+      const name = currentLang === "en" ? st.en : (currentLang === "bug" ? "SHAW" : st.zh);
+      benchSwitchLabel.textContent = `${base} · ${name}`;
+    }
+
+    // Video-matched Hero Damage Impact VFX (`hit_white`, `hit_beam`, `binding_flash`, `focus_ring`, `stun_burst`)
+    let hitVfxActive = false;
+    let hitVfxT = 0;
+    let hitVfxX = BENCH_X;
+    let hitVfxY = GROUND_Y - 40;
+    let hitVfxIsDamage = false; // true = full hero hurt blast (beam+glow+ring+shards); false = small wall/lever hit burst
+
+    // Official RestBench Safe Rest Flash (`White Flash` + `Heal Anim` Burst + rising `Particle Rest` cloud)
+    // & Eva Sylphsong Arch Halo (`Silk_Recharge_glow0000..0004`) — matched frame-by-frame to Shang's real video!
+    let benchBurstT = -1;
+    let restFlashT = -1; // 0..0.80s big warm-white bench rest bloom & smooth Hornet white-bath fade (f_03 -> f_05 in video!)
+    let evaPhase = "none"; // 'none' | 'wait' | 'active' | 'fade'
+    let evaT = 0;
+
+    // Official RestBench (`default_mote`) & Trap (`hot_spring_smoke`, `rock_particles`, white radial hurt shards) particle systems!
+    const benchMotes = [];
+    const fxParticles = [];
+    let moteSpawnAcc = 0;
+    let restGlowAlpha = 0;
+    let restBurstDone = false;
+
+    function spawnBenchMote(isRestBurst = false) {
+      // Matched to Shang's real video (h_07..h_12):
+      // - Ambient: sparse tiny pinpoint specks
+      // - Rest burst: 40 soft glowing cream-white round orbs rising gracefully from the 0.66 bench seat!
+      const spreadX = isRestBurst ? 46 : 54;
+      const vx = isRestBurst ? (Math.random() - 0.5) * 26 : (-5 + Math.random() * 10);
+      const vy = isRestBurst ? -(22 + Math.random() * 44) : -(5 + Math.random() * 9);
+      benchMotes.push({
+        x: BENCH_X + (Math.random() - 0.5) * spreadX * 2,
+        y: GROUND_Y - (isRestBurst ? 8 + Math.random() * 26 : 16 + Math.random() * 68),
+        vx,
+        vy,
+        t: 0,
+        life: isRestBurst ? (1.05 + Math.random() * 0.85) : (2.6 + Math.random() * 1.8),
+        scale: isRestBurst ? (0.14 + Math.random() * 0.16) : (0.06 + Math.random() * 0.07),
+        rot: Math.random() * Math.PI * 2,
+        wobble: Math.random() * Math.PI * 2,
+        peakAlpha: isRestBurst ? (0.82 + Math.random() * 0.18) : 0.36,
+      });
+    }
+
+    function spawnDamageShards(x, y) {
+      // Exact 00:02.800-00:03.000 radial explosion of 24 elongated bright white teardrop/silk shards!
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
+        const spd = 145 + Math.random() * 215;
+        fxParticles.push({
+          kind: "shard",
+          x: x + Math.cos(ang) * 8,
+          y: y + Math.sin(ang) * 8,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 18,
+          drag: 0.92,
+          t: 0,
+          life: 0.28 + Math.random() * 0.26,
+          scaleX: 0.13 + Math.random() * 0.07,
+          scaleY: 0.36 + Math.random() * 0.28,
+        });
+      }
+    }
+
+    function spawnTrapDebris(x, y, count = 6, dirX = -1) {
+      for (let i = 0; i < count; i++) {
+        fxParticles.push({
+          kind: "rock",
+          x: x + (Math.random() - 0.5) * 28,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: dirX * (35 + Math.random() * 95) + (Math.random() - 0.5) * 50,
+          vy: -(25 + Math.random() * 80),
+          grav: 310,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          t: 0,
+          life: 0.45 + Math.random() * 0.4,
+          scale: 0.46 + Math.random() * 0.38,
+          frame: Math.floor(Math.random() * 4),
+        });
+      }
+      fxParticles.push({
+        kind: "smoke",
+        x,
+        y,
+        vx: dirX * 16,
+        vy: -16,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 1.5,
+        t: 0,
+        life: 0.42,
+        scale: 0.72,
+      });
+    }
+
+    function spawnBenchRestBurst() {
+      // Exact match to Shang's real Eva bench video (f_03 -> f_09):
+      // 1. Instant radiant white bloom engulfing bench & Hornet (`restFlashT` + `benchBurstT`)
+      // 2. Lush rising cloud of 40 glowing warm-white orbs along the bench seat (`f_04 -> f_06`)
+      // 3. Large arching Eva Sylphsong spire-halo (`Silk_Recharge_glow`) rising above Hornet's horns (`f_06 -> f_09`)!
+      benchBurstT = 0;
+      restFlashT = 0;
+      evaPhase = "wait";
+      evaT = 0;
+      for (let i = 0; i < 40; i++) spawnBenchMote(true);
+    }
+
+    function cancelEvaRest() {
+      if (evaPhase === "active") {
+        evaPhase = "fade";
+        evaT = 0;
+      } else {
+        evaPhase = "none";
+        evaT = 0;
+      }
+      benchBurstT = -1;
+      restFlashT = -1;
+    }
+
+    // Offscreen tint canvas for exact solid-white Unity invulnerability hit-flash frames
+    const tintCanvas = document.createElement("canvas");
+    tintCanvas.width = 260;
+    tintCanvas.height = 260;
+    const tintCtx = tintCanvas.getContext("2d");
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = src;
+      });
+    }
+
+    function syncCanvasSize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(1, Math.round((rect.width || STAGE_W) * dpr));
+      const ch = Math.max(1, Math.round((rect.height || STAGE_H) * dpr));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      ctx.setTransform(cw / STAGE_W, 0, 0, ch / STAGE_H, 0, 0);
+    }
+
+    function setHornetClip(name) {
+      hClip = name;
+      hClipT = 0;
+    }
+
+    function getClipFrame(meta, clipName, elapsedSec, loopOverride = null) {
+      const clip = meta?.clips?.[clipName];
+      if (!clip || !clip.frames?.length) return null;
+      const fps = clip.fps || 12;
+      const total = clip.frames.length;
+      const isLoop = loopOverride !== null ? loopOverride : (clip.wrapMode === 0);
+      const rawIdx = Math.floor(elapsedSec * fps);
+      const idx = isLoop ? (rawIdx % total) : Math.min(total - 1, rawIdx);
+      const done = !isLoop && rawIdx >= total;
+      return { sprite: meta.sprites[clip.frames[idx]], idx, total, done };
+    }
+
+    function drawSprite(img, sp, x, y, opts = {}) {
+      if (!img || !sp) return;
+      const { scale = 1, scaleX = null, scaleY = null, flipX = false, rotation = 0, alpha = 1, whiteFlash = false, hurtTint = false, whiteMix = 0, glow = false, additive = false } = opts;
+      const sx = scaleX !== null ? scaleX : scale;
+      const sy = scaleY !== null ? scaleY : scale;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (additive) ctx.globalCompositeOperation = "lighter";
+      ctx.translate(x, y);
+      if (rotation) ctx.rotate(rotation);
+      if (flipX) ctx.scale(-sx, sy);
+      else ctx.scale(sx, sy);
+
+      if (glow) {
+        ctx.filter = "brightness(1.55) drop-shadow(0 0 8px rgba(232,195,126,0.92))";
+      }
+
+      if ((whiteFlash || hurtTint || whiteMix > 0.01) && tintCtx) {
+        const tw = sp.w, th = sp.h;
+        if (tintCanvas.width < tw) tintCanvas.width = tw;
+        if (tintCanvas.height < th) tintCanvas.height = th;
+        tintCtx.clearRect(0, 0, tw, th);
+        tintCtx.globalCompositeOperation = "source-over";
+        tintCtx.drawImage(img, sp.x, sp.y, sp.w, sp.h, 0, 0, tw, th);
+        tintCtx.globalCompositeOperation = "source-atop";
+        if (whiteFlash) {
+          tintCtx.fillStyle = "#ffffff";
+        } else if (whiteMix > 0.01) {
+          tintCtx.fillStyle = `rgba(255, 250, 236, ${Math.min(1, whiteMix)})`;
+        } else {
+          tintCtx.fillStyle = "rgba(255, 214, 218, 0.58)";
+        }
+        tintCtx.fillRect(0, 0, tw, th);
+        tintCtx.globalCompositeOperation = "source-over";
+        ctx.drawImage(tintCanvas, 0, 0, tw, th, sp.ox, sp.oy, sp.w, sp.h);
+      } else {
+        ctx.drawImage(img, sp.x, sp.y, sp.w, sp.h, sp.ox, sp.oy, sp.w, sp.h);
+      }
+      ctx.restore();
+    }
+
+    function triggerBurst(x, y, isDamage = false) {
+      hitVfxActive = true;
+      hitVfxT = 0;
+      hitVfxX = x;
+      hitVfxY = y;
+      hitVfxIsDamage = isDamage;
+    }
+
+    function positionCryBubble(stageX) {
+      if (!cryBubble) return;
+      const pct = Math.max(15, Math.min(85, (stageX / STAGE_W) * 100));
+      cryBubble.style.left = `${pct}%`;
+    }
+
+    function startTauntNow() {
+      hState = "taunt";
+      hFacing = 1;
+      if (ringEquipped) {
+        setHornetClip("poshanka");
+        // Taunt Rings Flash triggers right on frame 6/7 ring-clang of Taunt Rings (24fps -> 0.25s)
+        fxClip = "poshankaFlash";
+        fxClipT = 0;
+        fxDelay = 6 / 24;
+        positionCryBubble(hX);
+        showBubble(cryBubble, "POSHANKA!!", 1100);
+      } else {
+        setHornetClip("garama");
+        // Start cleanly at frame 4 (taunt0002, matching Team Cherry's Taunt Collapse1 entry) to avoid a 1-frame -23px downward snap from upright idle,
+        // and offset Taunt Thread by the exact same 0.167s so the silk burst lands dead-on frame 9 (taunt0005) needle slash!
+        hClipT = 4 / 24;
+        fxClip = "garamaThread";
+        fxClipT = 3 / 18;
+        fxDelay = 0;
+        positionCryBubble(hX);
+        showBubble(cryBubble, "GARAMA!", 1100);
+      }
+    }
+
+    function triggerTaunt() {
+      if (!ready) return;
+      if (hState === "sitIdle" || hState === "benchCharge") {
+        // Play official Get Off animation cleanly before taunting instead of teleporting!
+        cancelEvaRest();
+        pendingTauntAfterGetOff = true;
+        hState = "getOff";
+        hFacing = 1;
+        setHornetClip(hornetMeta?.clips?.getOff ? "getOff" : "runToIdle");
+        return;
+      }
+      if (hState !== "idle") return;
+      startTauntNow();
+    }
+
+    function triggerBench() {
+      if (!ready) return;
+      if (hState === "sitIdle" || hState === "benchCharge") {
+        // Official Get Off animation -> hop off bench -> run cleanly back to standing spot -> turn right!
+        cancelEvaRest();
+        pendingTauntAfterGetOff = false;
+        hState = "getOff";
+        hFacing = -1;
+        setHornetClip(hornetMeta?.clips?.getOff ? "getOff" : "runToIdle");
+        if (cryBubble) cryBubble.hidden = true;
+        return;
+      }
+      if (hState !== "idle") return;
+
+      hState = "runToBench";
+      hFacing = 1;
+      setHornetClip("idleToRun");
+      if (cryBubble) cryBubble.hidden = true;
+    }
+
+    function triggerWallOrLever() {
+      if (!ready) return;
+      if (!wallBroken) {
+        wallHits++;
+        wallShakeT = 0.24;
+        wallHintUntil = 0;
+        triggerBurst(WALL_X, GROUND_Y - 56);
+        spawnTrapDebris(WALL_X, GROUND_Y - 56, 7, -1);
+        if (wallHits >= 2) {
+          wallBroken = true;
+          if (hintBtn) hintBtn.hidden = true;
+        }
+        return;
+      }
+      if (!leverPulled) {
+        leverPulled = true;
+        trapDisarmed = true;
+        leverAnimPlaying = true;
+        leverAnimT = 0;
+        benchSinkY = 0;
+        triggerBurst(LEVER_X, GROUND_Y - 52);
+        spawnTrapDebris(LEVER_X, GROUND_Y - 46, 5, 1);
+        if (benchSwitchBtn) {
+          benchSwitchBtn.hidden = false;
+          updateBenchSwitchLabel();
+        }
+      }
+    }
+
+    // Switch Official Silksong Benches (unlocked in the exact `提示` button slot after disarming the trap!)
+    benchSwitchBtn?.addEventListener("click", () => {
+      if (!ready || !trapDisarmed || !benchMeta?.benchStyles?.length) return;
+      benchStyleIdx = (benchStyleIdx + 1) % benchMeta.benchStyles.length;
+      updateBenchSwitchLabel();
+      if (hState === "sitIdle" || hState === "sit") {
+        hY = getBenchSitY();
+      }
+      fxParticles.push({
+        kind: "smoke",
+        x: BENCH_X,
+        y: GROUND_Y - 22,
+        vx: 0,
+        vy: -14,
+        rot: Math.random() * Math.PI * 2,
+        vrot: 1.0,
+        t: 0,
+        life: 0.36,
+        scale: 0.65,
+      });
+    });
+
+    // Keep bench switch label synced on language toggle
+    document.getElementById("lang-toggle")?.addEventListener("click", () => {
+      if (trapDisarmed) setTimeout(updateBenchSwitchLabel, 0);
+    });
+
+    // Ring Equip Toggle Button (Official T_shakra_ring icon!)
+    ringBtn?.addEventListener("click", () => {
+      ringEquipped = !ringEquipped;
+      ringBtn.classList.toggle("is-equipped", ringEquipped);
+      ringBtn.setAttribute("aria-pressed", ringEquipped ? "true" : "false");
+    });
+
+    // Subtle Wall Highlight Hint Button
+    hintBtn?.addEventListener("click", () => {
+      if (wallBroken) return;
+      wallHintUntil = performance.now() + 3600;
+    });
+
+    function stageCoordsFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * STAGE_W,
+        y: ((e.clientY - rect.top) / rect.height) * STAGE_H,
+      };
+    }
+
+    function hitZone(pt) {
+      if (pt.x >= 0 && pt.x <= WALL_X + 46 && pt.y >= GROUND_Y - 108 && pt.y <= GROUND_Y + 12) {
+        if (!wallBroken || (!leverPulled && !leverGone)) return "wall";
+      }
+      if (pt.x >= BENCH_X - 72 && pt.x <= BENCH_X + 72 && pt.y >= GROUND_Y - 92 && pt.y <= GROUND_Y + 12) {
+        return "bench";
+      }
+      if (pt.x >= hX - 52 && pt.x <= hX + 52 && pt.y >= hY - 128 && pt.y <= hY + 12) {
+        return "hornet";
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      const z = hitZone(stageCoordsFromEvent(e));
+      canvas.style.cursor = z ? "pointer" : "default";
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const z = hitZone(stageCoordsFromEvent(e));
+      if (z === "wall") triggerWallOrLever();
+      else if (z === "bench") triggerBench();
+      else if (z === "hornet") triggerTaunt();
+    });
+
+    let lastTs = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      if (document.hidden || activeTab !== "home" || !ready) {
+        lastTs = now;
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      // Authentic Silksong damage hit-stop: freezes Hornet & claw right at impact (~0.16s) while impact beam/glow/ring bloom live!
+      let simDt = dt;
+      if (hitStopT > 0) {
+        hitStopT = Math.max(0, hitStopT - dt);
+        simDt = 0;
+        if (hitStopT === 0 && !hitShardReleased) {
+          hitShardReleased = true;
+          spawnDamageShards(BENCH_X - 4, GROUND_Y - 36);
+        }
+      }
+
+      // 1. Update Hornet state machine (paused during damage hit-stop!)
+      hClipT += simDt;
+
+      if (hState === "taunt") {
+        const res = getClipFrame(hornetMeta, hClip, hClipT, false);
+        if (fxClip) {
+          if (fxDelay > 0) fxDelay = Math.max(0, fxDelay - simDt);
+          else fxClipT += simDt;
+        }
+        if (res?.done) {
+          fxClip = null;
+          if (hClip === "garama" && hornetMeta?.clips?.garamaEnd) {
+            hState = "tauntEnd";
+            setHornetClip("garamaEnd");
+          } else {
+            hState = "idle";
+            setHornetClip("idle");
+          }
+        }
+      } else if (hState === "tauntEnd") {
+        const res = getClipFrame(hornetMeta, "garamaEnd", hClipT, false);
+        if (res?.done) {
+          hState = "idle";
+          setHornetClip("idle");
+        }
+      } else if (hState === "runToBench") {
+        const speed = 265;
+        hX = Math.min(BENCH_X, hX + speed * simDt);
+        if (hClip === "idleToRun") {
+          const r0 = getClipFrame(hornetMeta, "idleToRun", hClipT, false);
+          if (r0?.done) setHornetClip("run");
+        }
+        if (hX >= BENCH_X) {
+          hState = "sit";
+          hX = BENCH_X;
+          hY = getBenchSitY();
+          restBurstDone = false;
+          setHornetClip("sit");
+        }
+      } else if (hState === "sit") {
+        const res = getClipFrame(hornetMeta, "sit", hClipT, false);
+        if (res?.done) {
+          hState = "sitIdle";
+          setHornetClip("sitIdle");
+          if (!trapDisarmed && trapPhase === "none") {
+            // Exact ant_17.bundle Trap Bench [Click] -> subtle bench sink (+5.5px in 0.075s) + symmetrical clamber_lines -> claw springs!
+            trapPhase = "delay";
+            trapT = 0;
+            trapHitDone = false;
+            benchClickTriggered = false;
+          } else if (trapDisarmed && !restBurstDone) {
+            restBurstDone = true;
+            spawnBenchRestBurst();
+          }
+        }
+      } else if (hState === "sitIdle") {
+        // Keep Hornet locked vertically to the bench seat (including subtle sink down when trapped bench clicks!)
+        hY = getBenchSitY() + benchSinkY;
+      } else if (hState === "getOff") {
+        // Official Get Off hop down from bench seat onto floor (GROUND_Y)
+        const offDur = 0.22;
+        const u = Math.min(1, hClipT / offDur);
+        const startY = getBenchSitY();
+        hX = BENCH_X - u * 26;
+        hY = startY * (1 - u) + GROUND_Y * u - Math.sin(u * Math.PI) * 14;
+        if (u >= 1) {
+          hY = GROUND_Y;
+          fxParticles.push({
+            kind: "smoke",
+            x: hX,
+            y: GROUND_Y - 8,
+            vx: -12,
+            vy: -10,
+            rot: Math.random() * Math.PI * 2,
+            vrot: 0.8,
+            t: 0,
+            life: 0.32,
+            scale: 0.42,
+          });
+          if (pendingTauntAfterGetOff) {
+            pendingTauntAfterGetOff = false;
+            startTauntNow();
+          } else {
+            hState = "runFromBench";
+            hFacing = -1;
+            setHornetClip("idleToRun");
+          }
+        }
+      } else if (hState === "runFromBench") {
+        const speed = 265;
+        hX = Math.max(HORNET_HOME_X, hX - speed * simDt);
+        if (hClip === "idleToRun") {
+          const r0 = getClipFrame(hornetMeta, "idleToRun", hClipT, false);
+          if (r0?.done) setHornetClip("run");
+        }
+        if (hX <= HORNET_HOME_X) {
+          hX = HORNET_HOME_X;
+          hState = "turnBack";
+          hFacing = 1;
+          setHornetClip(hornetMeta?.clips?.turn ? "turn" : "runToIdle");
+        }
+      } else if (hState === "turnBack") {
+        const res = getClipFrame(hornetMeta, hClip, hClipT, false);
+        if (res?.done) {
+          hState = "idle";
+          hFacing = 1;
+          setHornetClip("idle");
+        }
+      } else if (hState === "knockback") {
+        // Parabolic airborne recoil arc matching 00:02.700-00:03.100 in Shang's real video!
+        const kDur = 0.42;
+        const u = Math.min(1, hClipT / kDur);
+        const landX = HORNET_HOME_X - 18;
+        hX = BENCH_X + (landX - BENCH_X) * (1 - Math.pow(1 - u, 1.85));
+        hY = BENCH_SIT_Y * (1 - u) + GROUND_Y * u - Math.sin(u * Math.PI) * 58;
+        if (u >= 1) {
+          hX = landX;
+          hY = GROUND_Y;
+          hState = "land";
+          setHornetClip(hornetMeta?.clips?.land ? "land" : "runToIdle");
+          fxParticles.push({
+            kind: "smoke",
+            x: landX,
+            y: GROUND_Y - 6,
+            vx: -20,
+            vy: -12,
+            rot: Math.random() * Math.PI * 2,
+            vrot: -1.1,
+            t: 0,
+            life: 0.36,
+            scale: 0.50,
+          });
+        }
+      } else if (hState === "land") {
+        // Official Land clip (24fps, 14f) on ground while white invuln blink continues (matching 00:03.2-00:03.6!)
+        const res = getClipFrame(hornetMeta, hClip, hClipT, false);
+        hX += (HORNET_HOME_X - hX) * Math.min(1, simDt * 6);
+        if (res?.done) {
+          hX = HORNET_HOME_X;
+          hY = GROUND_Y;
+          hState = "idle";
+          setHornetClip("idle");
+        }
+      }
+
+      // 2. Update Hunter's March Compact 180° Claw Trap FSM (+180° horizontal right teeth-down -> +270° smash! -> +360° horizontal left!)
+      let sickleVisible = false;
+      let sickleAngleDeg = 180;
+      let sickleBlurred = false;
+      let sickleAlpha = 1;
+
+      if (trapPhase !== "none") {
+        trapT += simDt;
+        if (trapPhase === "delay") {
+          // Exact ant_17.bundle Trap Bench [Click] (matching 00:01.333 -> 00:01.500 in video!):
+          // At t=0.08s after sitting, bench & Hornet click & sink down +5.5px in 0.075s with symmetrical clamber_lines flash!
+          if (!benchClickTriggered && trapT >= 0.08) {
+            benchClickTriggered = true;
+            benchClickFxT = 0;
+          }
+          if (trapT >= 0.08) {
+            const sinkU = Math.min(1, (trapT - 0.08) / 0.075);
+            benchSinkY = sinkU * 5.5;
+          }
+          if (trapT >= 0.46) {
+            trapPhase = "antic";
+            trapT = 0;
+            spawnTrapDebris(SICKLE_PIVOT_X + 90, SICKLE_PIVOT_Y + 18, 5, -0.3);
+          }
+        } else if (trapPhase === "antic") {
+          sickleVisible = true;
+          const u = Math.min(1, trapT / 0.14);
+          // Brief tension shudder horizontally on the right (+177° -> +180°, teeth pointing straight down)
+          sickleAngleDeg = 177 + u * 3;
+          sickleAlpha = Math.min(1, u * 2.2);
+          if (u >= 1) {
+            trapPhase = "swipe";
+            trapT = 0;
+          }
+        } else if (trapPhase === "swipe") {
+          sickleVisible = true;
+          sickleAlpha = 1;
+          const u = Math.min(1, trapT / 0.18);
+          // Exact 180° fast circular rotation: +180° (right) -> +270° (vertical smash!) -> +360° (left)
+          const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+          sickleAngleDeg = 180 + ease * 180;
+          sickleBlurred = u >= 0.12 && u <= 0.88;
+
+          if (!trapHitDone && sickleAngleDeg >= 266) {
+            trapHitDone = true;
+            hitStopT = 0.16; // FREEZE FRAME right on contact (matching 00:02.500-00:02.660!)
+            hitShardReleased = false;
+            benchSpringT = 0.26;
+            benchSinkY = 0; // bench snaps back up as trap launches Hornet off!
+            triggerBurst(BENCH_X - 4, GROUND_Y - 38, true);
+            spawnTrapDebris(BENCH_X - 14, GROUND_Y - 40, 7, -1.1);
+            document.body.classList.remove("is-shaking");
+            void document.body.offsetWidth;
+            document.body.classList.add("is-shaking");
+            setTimeout(() => document.body.classList.remove("is-shaking"), 460);
+
+            hState = "knockback";
+            hFacing = 1;
+            // Invuln white blink lasts ~1.35s total (through hit-stop, airborne arc, AND ~0.8s after landing — matching 00:02.7-00:03.6!)
+            hInvulnUntil = now + 1350;
+            setHornetClip("recoil");
+          }
+
+          if (u >= 1) {
+            trapPhase = "slam";
+            trapT = 0;
+            spawnTrapDebris(SICKLE_PIVOT_X - 115, SICKLE_PIVOT_Y - 8, 6, -0.7);
+          }
+        } else if (trapPhase === "slam") {
+          sickleVisible = true;
+          sickleBlurred = false;
+          // Crisp stop at exact 180° opposite (+360°) with tiny recoil bounce
+          const bounce = Math.sin(Math.min(1, trapT / 0.10) * Math.PI) * 4;
+          sickleAngleDeg = 360 - bounce;
+          sickleAlpha = 1;
+          if (trapT >= 0.18) {
+            trapPhase = "reset";
+            trapT = 0;
+          }
+        } else if (trapPhase === "reset") {
+          sickleVisible = true;
+          const u = Math.min(1, trapT / 0.22);
+          sickleAngleDeg = 360;
+          sickleAlpha = Math.max(0, 1 - u);
+          if (u >= 1) {
+            trapPhase = "none";
+            trapT = 0;
+          }
+        }
+      }
+
+      // 2b. Update Video-Matched Bench Particles (`RestBench` Particle B/F have rate=0 when unoccupied! Only gentle specks while resting!)
+      const isSafeResting = hState === "sitIdle" && trapDisarmed;
+      if (isSafeResting) {
+        moteSpawnAcc += dt;
+        if (moteSpawnAcc >= 0.42) {
+          moteSpawnAcc = 0;
+          if (benchMotes.length < 16) spawnBenchMote(false);
+        }
+      } else {
+        moteSpawnAcc = 0;
+      }
+      if (benchClickFxT >= 0) {
+        benchClickFxT += dt;
+        if (benchClickFxT >= 0.22) benchClickFxT = -1;
+      }
+      if (trapPhase === "none" && benchSinkY > 0) {
+        benchSinkY = Math.max(0, benchSinkY - dt * 28);
+      }
+      for (let i = benchMotes.length - 1; i >= 0; i--) {
+        const p = benchMotes[i];
+        p.t += dt;
+        if (p.t >= p.life) { benchMotes.splice(i, 1); continue; }
+        p.x += (p.vx + Math.sin(p.t * 1.8 + p.wobble) * 5) * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+      }
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.t += dt;
+        if (p.t >= p.life) { fxParticles.splice(i, 1); continue; }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.drag) { p.vx *= p.drag; p.vy *= p.drag; }
+        if (p.grav) p.vy += p.grav * dt;
+        if (p.vrot) p.rot += p.vrot * dt;
+      }
+      // Unoccupied bench has ZERO foggy spotlight glow (matching 00:00.0-00:02.3 & h_00-h_03!)
+      const targetGlow = isSafeResting ? (evaPhase === "active" ? 1.05 : 0.72) : 0;
+      restGlowAlpha += (targetGlow - restGlowAlpha) * Math.min(1, dt * 4.5);
+      if (benchBurstT >= 0) {
+        benchBurstT += dt;
+        if (benchBurstT >= 6 / 22) benchBurstT = -1;
+      }
+      if (restFlashT >= 0) {
+        restFlashT += dt;
+        if (restFlashT >= 0.85) restFlashT = -1;
+      }
+      // Video-matched Eva Sylphsong arch halo timing (f_03 flash -> f_04..f_05 rising orbs -> f_06..f_09 glowing spire-arch persists while seated!)
+      if (evaPhase === "wait") {
+        if (!isSafeResting) {
+          evaPhase = "none";
+          evaT = 0;
+        } else {
+          evaT += dt;
+          if (evaT >= 0.65) {
+            evaPhase = "active";
+            evaT = 0;
+          }
+        }
+      } else if (evaPhase === "active") {
+        evaT += dt;
+        if (!isSafeResting) {
+          evaPhase = "fade";
+          evaT = 0;
+        }
+      } else if (evaPhase === "fade") {
+        evaT += dt;
+        if (evaT >= 0.20) {
+          evaPhase = "none";
+          evaT = 0;
+        }
+      }
+
+      const leverSeq = [
+        "ant_lever_animated0000",
+        "ant_lever_animated0001",
+        "ant_lever_animated0002",
+        "ant_lever_animated0002",
+        "ant_lever_animated0005",
+        "ant_lever_animated0001",
+      ];
+
+      if (wallShakeT > 0) wallShakeT = Math.max(0, wallShakeT - dt);
+      if (benchSpringT > 0) benchSpringT = Math.max(0, benchSpringT - dt);
+      if (leverAnimPlaying) {
+        leverAnimT += dt;
+        if (leverAnimT >= leverSeq.length / 18) {
+          leverAnimPlaying = false;
+          leverFadeT = 0.001;
+        }
+      } else if (leverPulled && !leverGone && leverFadeT > 0) {
+        leverFadeT += dt;
+        if (leverFadeT >= 0.45) leverGone = true;
+      }
+      if (hitVfxActive) {
+        hitVfxT += dt;
+        if (hitVfxT >= (hitVfxIsDamage ? 0.52 : 0.36)) hitVfxActive = false;
+      }
+
+      // 3. Render Frame
+      syncCanvasSize();
+      ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+
+      // (a) Subtle ground shadow line beneath props
+      ctx.save();
+      const grd = ctx.createLinearGradient(16, GROUND_Y, STAGE_W - 20, GROUND_Y);
+      grd.addColorStop(0, "rgba(243,239,230,0)");
+      grd.addColorStop(0.25, "rgba(243,239,230,0.16)");
+      grd.addColorStop(0.8, "rgba(243,239,230,0.18)");
+      grd.addColorStop(1, "rgba(243,239,230,0)");
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(16, GROUND_Y + 2);
+      ctx.lineTo(STAGE_W - 20, GROUND_Y + 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // (b) Subtly Disguised Corner Wall OR Revealed Official Lever (vanishes cleanly after pulling!)
+      if (!wallBroken) {
+        const shakeX = wallShakeT > 0 ? Math.sin(wallShakeT * 65) * 3.5 : 0;
+        const isHinted = now < wallHintUntil;
+        const hintAlpha = isHinted ? (0.72 + 0.24 * Math.sin(now * 0.012)) : (wallHits === 1 ? 0.55 : 0.14);
+        const bush = benchMeta.sprites["wilds_mid_bush_ant"];
+        const br0 = benchMeta.sprites["ant_break_branches_0001_1"];
+        const br1 = benchMeta.sprites["ant_break_branches_0000_1"];
+        drawSprite(benchImg, bush, WALL_X + shakeX, GROUND_Y - 32, { scale: 0.34, alpha: hintAlpha, glow: isHinted });
+        drawSprite(benchImg, br0, WALL_X - 4 + shakeX, GROUND_Y + 2, { scale: 0.38, alpha: Math.min(1, hintAlpha + 0.08), glow: isHinted });
+        if (wallHits === 0) {
+          drawSprite(benchImg, br1, WALL_X + 12 + shakeX, GROUND_Y + 2, { scale: 0.42, alpha: Math.min(1, hintAlpha + 0.06), glow: isHinted });
+        }
+      } else if (!leverGone) {
+        const lIdx = !leverPulled
+          ? 0
+          : (leverAnimPlaying ? Math.min(leverSeq.length - 1, Math.floor(leverAnimT * 18)) : leverSeq.length - 1);
+        const leverSp = benchMeta.sprites[leverSeq[lIdx]];
+        const fadeAlpha = leverFadeT > 0 ? Math.max(0, 1 - leverFadeT / 0.45) : 0.94;
+        drawSprite(benchImg, leverSp, LEVER_X, GROUND_Y - 46, { scale: 0.60, alpha: fadeAlpha });
+      }
+
+      // (c0) Soft Official Bench Radial Glow (`hit_white`) + Semicircular RestBench `Heal Anim` (`Burst Effect`) clipped flat at GROUND_Y!
+      const hwSp = benchMeta.sprites["hit_white"];
+      if (hwSp && restGlowAlpha > 0.02) {
+        const pulse = 0.94 + 0.06 * Math.sin(now * 0.0024);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, STAGE_W, GROUND_Y + 1);
+        ctx.clip();
+        drawSprite(benchImg, hwSp, BENCH_X, GROUND_Y - 24, {
+          scale: (isSafeResting ? 0.95 : 0.58) * pulse,
+          alpha: Math.min(0.24, restGlowAlpha * 0.15),
+          additive: true,
+        });
+        ctx.restore();
+      }
+      if (benchBurstT >= 0 && benchMeta.benchBurstOrder?.length) {
+        const bIdx = Math.min(benchMeta.benchBurstOrder.length - 1, Math.floor(benchBurstT * 22));
+        const bSp = benchMeta.sprites[benchMeta.benchBurstOrder[bIdx]];
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, STAGE_W, GROUND_Y + 1);
+        ctx.clip();
+        drawSprite(benchImg, bSp, BENCH_X, GROUND_Y - 8, {
+          scale: 1.18,
+          alpha: 0.92,
+          additive: true,
+        });
+        ctx.restore();
+      }
+
+      // (c1) Official Eva Sylphsong Arching Spire-Halo (`animations_assets_bench.bundle` exact Unity AnimationClips!):
+      // Appear: [0000, 0001, 0002, 0003] @ 30fps (0.133s) -> Loop: [0002, 0003] @ 12fps (steady alpha=0.72!) -> Disappear: [0004, 0000] @ 15fps!
+      if ((evaPhase === "active" || evaPhase === "fade") && benchMeta.evaSilkOrder?.length >= 5) {
+        const order = benchMeta.evaSilkOrder;
+        let eIdx = 2;
+        let eAlpha = 0.72;
+        if (evaPhase === "active") {
+          if (evaT < 4 / 30) {
+            // Exact `Silk_Recharge_glow Appear` (4 frames @ 30fps = 0.133s)
+            eIdx = Math.min(3, Math.floor(evaT * 30));
+            eAlpha = 0.72;
+          } else {
+            // Exact `Silk_Recharge_glow Loop` (2 frames: 0002 <-> 0003 @ 12fps, constant alpha ~0.72 — living shimmer, zero violent jitter!)
+            eIdx = 2 + (Math.floor((evaT - 4 / 30) * 12) % 2);
+            eAlpha = 0.72;
+          }
+        } else {
+          // Exact `Silk_Recharge_glow Disappear` ([0004, 0000] -> fade out)
+          eIdx = evaT < 0.08 ? 4 : 0;
+          eAlpha = Math.max(0, (1 - evaT / 0.20) * 0.72);
+        }
+        drawSprite(benchImg, benchMeta.sprites[order[eIdx]], BENCH_X, GROUND_Y - 134, {
+          scale: 0.49,
+          alpha: eAlpha,
+          additive: true,
+        });
+      }
+
+      // (c) Official Silksong Bench (`ant_bench_basic` or switched official bench at true 1:1 Unity ratio scale=0.66!)
+      const curBenchStyle = getCurrentBenchStyle();
+      const benchSp = benchMeta.sprites[curBenchStyle.id] || benchMeta.sprites["ant_bench_basic"];
+      const benchDip = benchSpringT > 0 ? Math.sin((benchSpringT / 0.26) * Math.PI) * 3.0 : 0;
+      const benchRot = benchSpringT > 0 ? -0.05 * Math.sin((benchSpringT / 0.26) * Math.PI) : 0;
+      // ant_bench_basic uses center anchor (GROUND_Y - 25), extra benches use bottom-center anchor (GROUND_Y + 1)!
+      const benchBaseY = curBenchStyle.id === "ant_bench_basic" ? (GROUND_Y - 25) : (GROUND_Y + 1);
+      drawSprite(benchImg, benchSp, BENCH_X, benchBaseY + benchSinkY + benchDip, { scale: BENCH_SCALE, rotation: benchRot });
+
+      // (c2) Official Trapped Bench Click/Sink Step-Effects (`clamber_lines` symmetrical on left & right — matching 00:01.500 in video!)
+      if (benchClickFxT >= 0) {
+        const cu = benchClickFxT / 0.22;
+        const cAlpha = Math.sin(cu * Math.PI) * 0.85;
+        const clSp = benchMeta.sprites["clamber_lines"];
+        if (clSp) {
+          drawSprite(benchImg, clSp, BENCH_X - 54, GROUND_Y - 18, { scaleX: 0.34, scaleY: 0.42, flipX: true, rotation: -0.35, alpha: cAlpha, additive: true });
+          drawSprite(benchImg, clSp, BENCH_X + 54, GROUND_Y - 18, { scaleX: 0.34, scaleY: 0.42, flipX: false, rotation: 0.35, alpha: cAlpha, additive: true });
+        }
+      }
+
+      // (d) Hornet (exact Unity tk2dSpriteAnimation frame + exact Unity pivot!)
+      const hLoop = hState === "idle" || hState === "sitIdle" || ((hState === "runToBench" || hState === "runFromBench") && hClip === "run");
+      const hFrame = getClipFrame(hornetMeta, hClip, hClipT, hLoop);
+      if (hFrame?.sprite) {
+        const invulnRem = hInvulnUntil - now;
+        const isSolidWhite = hitStopT > 0 || (invulnRem > 0 && (Math.floor(invulnRem / 95) % 2 === 0));
+        const isHurtPink = !isSolidWhite && hState === "knockback" && invulnRem > 0;
+        // Video-matched smooth white-light bath on Hornet right after safe bench rest flash (`h_04 -> h_11`)!
+        const restWhiteMix = (restFlashT >= 0 && isSafeResting) ? Math.max(0, Math.pow(1 - restFlashT / 0.75, 1.35)) : 0;
+        drawSprite(hornetImg, hFrame.sprite, hX, hY - HORNET_FOOT_LIFT, {
+          scale: HORNET_SCALE,
+          flipX: hFacing > 0,
+          whiteFlash: isSolidWhite,
+          hurtTint: isHurtPink,
+          whiteMix: restWhiteMix,
+        });
+
+        // Official synced overlay VFX (Taunt Thread for GARAMA or Taunt Rings Flash for POSHANKA!)
+        if (hState === "taunt" && fxClip && fxDelay <= 0) {
+          const fxFrame = getClipFrame(hornetMeta, fxClip, fxClipT, false);
+          if (fxFrame?.sprite && !fxFrame.done && fxFrame.sprite.w > 4) {
+            drawSprite(hornetImg, fxFrame.sprite, hX, hY - HORNET_FOOT_LIFT, {
+              scale: HORNET_SCALE,
+              flipX: hFacing > 0,
+            });
+          }
+        }
+      }
+
+      // (d1) Video-Matched SEMICIRCULAR Radiant Warm-White Rest Dome Flash (`h_04 -> h_06`, clipped flat at GROUND_Y!)
+      if (restFlashT >= 0 && restFlashT < 0.50 && hwSp) {
+        const fu = restFlashT / 0.50;
+        const fAlpha = fu < 0.14 ? (fu / 0.14) : Math.pow(1 - (fu - 0.14) / 0.86, 1.45);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, STAGE_W, GROUND_Y + 1);
+        ctx.clip();
+        drawSprite(benchImg, hwSp, BENCH_X, GROUND_Y - 10, {
+          scale: 1.25 + fu * 0.72,
+          alpha: fAlpha * 0.96,
+          additive: true,
+        });
+        const bfSp = benchMeta.sprites["binding_flash"];
+        if (bfSp && fu < 0.36) {
+          drawSprite(benchImg, bfSp, BENCH_X, GROUND_Y - 16, {
+            scale: 1.15 + fu * 0.5,
+            alpha: (1 - fu / 0.36) * 0.88,
+            additive: true,
+          });
+        }
+        ctx.restore();
+      }
+
+      // (d2) Official Video-Matched Delicate White Pinpoint Dust Motes (`default_mote`)
+      const moteSp = benchMeta.sprites["default_mote"];
+      if (moteSp) {
+        for (let i = 0; i < benchMotes.length; i++) {
+          const p = benchMotes[i];
+          const u = p.t / p.life;
+          const a = Math.sin(u * Math.PI) * p.peakAlpha;
+          drawSprite(benchImg, moteSp, p.x, p.y, {
+            scale: p.scale * (0.75 + 0.35 * (1 - u)),
+            rotation: p.rot,
+            alpha: a,
+            additive: true,
+          });
+        }
+      }
+
+      // (e) Official Hunter's March Compact 180° Claw Trap (`ant_sickle_trap` / `ant_sickle_trap_blurred`)
+      if (sickleVisible && sickleAlpha > 0.01) {
+        const hingeSp = benchMeta.sprites["ant_trap_hinge_0000_1"];
+        const sName = sickleBlurred ? "ant_sickle_trap_blurred" : "ant_sickle_trap";
+        const sSp = benchMeta.sprites[sName];
+        drawSprite(benchImg, sSp, SICKLE_PIVOT_X, SICKLE_PIVOT_Y, {
+          scale: SICKLE_SCALE,
+          flipX: true,
+          rotation: (sickleAngleDeg * Math.PI) / 180,
+          alpha: sickleAlpha,
+        });
+        drawSprite(benchImg, hingeSp, SICKLE_PIVOT_X, SICKLE_PIVOT_Y, {
+          scale: 0.60,
+          alpha: sickleAlpha * 0.88,
+        });
+      }
+
+      // (e2) Official Trap/Wall Debris (`rock_particles`), Dust (`hot_spring_smoke`) & 00:02.800 Radial White Hurt Shards!
+      const rockIds = benchMeta.trapRocks || [];
+      const smokeSp = benchMeta.sprites["hot_spring_smoke"];
+      for (let i = 0; i < fxParticles.length; i++) {
+        const p = fxParticles[i];
+        const u = p.t / p.life;
+        if (p.kind === "rock" && rockIds.length) {
+          const sp = benchMeta.sprites[rockIds[p.frame % rockIds.length]];
+          drawSprite(benchImg, sp, p.x, p.y, { scale: p.scale, rotation: p.rot, alpha: Math.max(0, 1 - u * 1.1) });
+        } else if (p.kind === "smoke" && smokeSp) {
+          drawSprite(benchImg, smokeSp, p.x, p.y, {
+            scale: p.scale * (0.65 + u * 0.7),
+            rotation: p.rot,
+            alpha: Math.sin(u * Math.PI) * 0.36,
+            additive: true,
+          });
+        } else if (p.kind === "shard" && moteSp) {
+          const ang = Math.atan2(p.vy, p.vx) + Math.PI / 2;
+          drawSprite(benchImg, moteSp, p.x, p.y, {
+            scaleX: p.scaleX * (1 - u * 0.4),
+            scaleY: p.scaleY * (1 - u * 0.3),
+            rotation: ang,
+            alpha: Math.max(0, 1 - u * 1.15),
+            additive: true,
+          });
+        }
+      }
+
+      // (f) Video-Matched Hero Damage Impact Blast (`00:02.500-00:02.800`: `hit_white` + `hit_beam` + `binding_flash` + `focus_ring` + `stun_burst`)!
+      if (hitVfxActive) {
+        const dur = hitVfxIsDamage ? 0.52 : 0.36;
+        const bu = Math.min(1, hitVfxT / dur);
+
+        if (hitVfxIsDamage) {
+          // 1. Large soft luminous white radial glow (`hit_white`, lights up whole bench area!)
+          if (hwSp) {
+            drawSprite(benchImg, hwSp, hitVfxX, hitVfxY, {
+              scale: 1.25 + bu * 1.15,
+              alpha: Math.max(0, (1 - bu * 1.15) * 0.72),
+              additive: true,
+            });
+          }
+          // 2. Razor-sharp diagonal white hero-damage crack beam (`hit_beam` shooting across screen!)
+          const beamSp = benchMeta.sprites["hit_beam"];
+          if (beamSp && bu < 0.62) {
+            const bFade = 1 - bu / 0.62;
+            drawSprite(benchImg, beamSp, hitVfxX - 38, hitVfxY - 12, {
+              scaleX: 1.85 + bu * 1.1,
+              scaleY: 0.72 * bFade + 0.14,
+              rotation: 0.30,
+              alpha: Math.min(1, bFade * 1.4),
+              additive: true,
+            });
+          }
+          // 3. Blazing starburst core right on Hornet (`binding_flash` during hit-stop!)
+          const bfSp = benchMeta.sprites["binding_flash"];
+          if (bfSp && bu < 0.45) {
+            const fFade = 1 - bu / 0.45;
+            drawSprite(benchImg, bfSp, hitVfxX, hitVfxY, {
+              scale: 0.65 + bu * 0.9,
+              alpha: fFade * 0.95,
+              additive: true,
+            });
+          }
+          // 4. Expanding flaming white-gold shockwave ring (`focus_ring`, matching 00:02.700!)
+          const frSp = benchMeta.sprites["focus_ring"];
+          if (frSp) {
+            drawSprite(benchImg, frSp, hitVfxX, hitVfxY, {
+              scale: 0.25 + Math.pow(bu, 0.65) * 1.28,
+              alpha: Math.max(0, (1 - bu) * 0.92),
+              additive: true,
+            });
+          }
+        } else {
+          // Compact hit ring for wall/lever strike
+          const frSp = benchMeta.sprites["focus_ring"];
+          if (frSp) {
+            drawSprite(benchImg, frSp, hitVfxX, hitVfxY, {
+              scale: 0.12 + bu * 0.42,
+              alpha: (1 - bu) * 0.7,
+              additive: true,
+            });
+          }
+        }
+
+        const sOrder = benchMeta.stunBurstOrder;
+        const bIdx = Math.min(sOrder.length - 1, Math.floor(hitVfxT * 18));
+        if (hitVfxT < sOrder.length / 18 + 0.08) {
+          drawSprite(benchImg, benchMeta.sprites[sOrder[bIdx]], hitVfxX - 18, hitVfxY - 6, {
+            scale: hitVfxIsDamage ? 0.78 : 0.48,
+            rotation: -0.24,
+            alpha: Math.max(0, 1 - bu * 1.3),
+            additive: true,
+          });
+        }
+      }
+    }
+
+    Promise.all([
+      fetch("assets/silksong/engine/hornet-clips.json").then((r) => r.json()),
+      fetch("assets/silksong/engine/bench-props.json").then((r) => r.json()),
+      loadImage("assets/silksong/engine/hornet-sheet.png"),
+      loadImage("assets/silksong/engine/bench-sheet.png"),
+    ])
+      .then(([hJson, bJson, hIm, bIm]) => {
+        hornetMeta = hJson;
+        benchMeta = bJson;
+        hornetImg = hIm;
+        benchImg = bIm;
+        ready = true;
+        requestAnimationFrame(tick);
+      })
+      .catch(() => {});
+
+    window.addEventListener("resize", () => {
+      if (ready) syncCanvasSize();
+    }, { passive: true });
+
+    return {
+      triggerTaunt,
+      triggerBench,
+      triggerWallOrLever,
+      getState: () => ({ ready, hState, hClip, ringEquipped, wallHits, wallBroken, leverPulled, trapDisarmed, trapPhase }),
+    };
+  }
+
   function initEasterEggs() {
+    const stageApi = initTk2dStage();
+    window.__silksongStage = stageApi;
+
     // Sherma's 4-Line Pilgrimage Song (iconic vocalization only, zero system text!)
     const shermaBtn = document.getElementById("sherma-btn");
     const shermaBubble = document.getElementById("sherma-bubble");
@@ -653,13 +1821,15 @@
       bellBtn.classList.add("is-rumbled");
     });
 
-    // Shakra `V` key POSHANKA!! response on Projects
+    // `V` key taunt: on Home (`长椅`) plays official GARAMA! or POSHANKA! depending on Ring equip state; on Projects Shakra replies POSHANKA!!
     window.addEventListener("keydown", (e) => {
       if (e.target.closest?.("input, textarea, select")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key.toLowerCase() !== "v") return;
 
-      if (activeTab === "projects" && currentCodexTheme?.id === "shakra") {
+      if (activeTab === "home") {
+        stageApi?.triggerTaunt();
+      } else if (activeTab === "projects" && currentCodexTheme?.id === "shakra") {
         const npcBubble = document.getElementById("codex-npc-bubble");
         const npcBtn = document.getElementById("codex-npc-btn");
         showBubble(npcBubble, "POSHANKA!!", 2200);
